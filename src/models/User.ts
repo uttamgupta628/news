@@ -2,81 +2,134 @@ import mongoose, { Document, Schema } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 export interface IUser extends Document {
-  fullName: string;
   email: string;
   password: string;
+  fullName: string;
   phone?: string;
   location?: string;
   bio?: string;
+  profileImage?: string;
   avatar?: string;
-  language: string;
-  notificationsEnabled: boolean;
-  readArticles: mongoose.Types.ObjectId[];
-  savedArticles: mongoose.Types.ObjectId[];
+  language?: string;
+  notificationsEnabled?: boolean;
+  preferences?: {
+    language?: string;
+    notificationsEnabled?: boolean;
+  };
+  savedArticles: Array<{
+    id: string;
+    title: string;
+    description: string;
+    image: string;
+    readTime: string;
+    date: string;
+    category: string;
+    source: string;
+    url: string;
+    savedDate: Date;
+  }>;
+  readArticles: string[];
   sharedArticles: number;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
 }
 
-const userSchema = new Schema<IUser>(
+const UserSchema: Schema = new Schema(
   {
-    fullName: {
-      type: String,
-      required: [true, 'Please provide your full name'],
-      trim: true,
-    },
     email: {
       type: String,
-      required: [true, 'Please provide your email'],
+      required: [true, 'Please add an email'],
       unique: true,
       lowercase: true,
       trim: true,
     },
     password: {
       type: String,
-      required: [true, 'Please provide a password'],
+      required: [true, 'Please add a password'],
       minlength: 6,
       select: false,
     },
+    fullName: {
+      type: String,
+      required: [true, 'Please add a full name'],
+    },
     phone: {
       type: String,
-      trim: true,
     },
     location: {
       type: String,
-      trim: true,
     },
     bio: {
       type: String,
-      trim: true,
-      maxlength: 500,
+    },
+    profileImage: {
+      type: String,
     },
     avatar: {
       type: String,
-      default: 'default-avatar.png',
     },
     language: {
       type: String,
-      default: 'en',
-      enum: ['en', 'hi', 'es', 'fr', 'de', 'zh', 'ja', 'ar', 'pt', 'ru'],
+      default: 'English',
     },
     notificationsEnabled: {
       type: Boolean,
       default: true,
     },
-    readArticles: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: 'Article',
+    preferences: {
+      language: {
+        type: String,
+        default: 'English',
       },
-    ],
+      notificationsEnabled: {
+        type: Boolean,
+        default: true,
+      },
+    },
     savedArticles: [
       {
-        type: Schema.Types.ObjectId,
-        ref: 'Article',
+        id: {
+          type: String,
+          required: true,
+        },
+        title: {
+          type: String,
+          required: true,
+        },
+        description: {
+          type: String,
+        },
+        image: {
+          type: String,
+        },
+        readTime: {
+          type: String,
+        },
+        date: {
+          type: String,
+        },
+        category: {
+          type: String,
+          default: 'General',
+        },
+        source: {
+          type: String,
+          default: 'Unknown',
+        },
+        url: {
+          type: String,
+        },
+        savedDate: {
+          type: Date,
+          default: Date.now,
+        },
       },
     ],
+    readArticles: {
+      type: [String],
+      default: [],
+    },
     sharedArticles: {
       type: Number,
       default: 0,
@@ -88,19 +141,21 @@ const userSchema = new Schema<IUser>(
 );
 
 // Hash password before saving
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  
+UserSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) {
+    return next();
+  }
+
   const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  this.password = await bcrypt.hash(this.password as string, salt);
   next();
 });
 
 // Compare password method
-userSchema.methods.comparePassword = async function (
+UserSchema.methods.comparePassword = async function (
   candidatePassword: string
 ): Promise<boolean> {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
-export default mongoose.model<IUser>('User', userSchema);
+export default mongoose.model<IUser>('User', UserSchema);

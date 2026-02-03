@@ -1,16 +1,15 @@
-import express, { Application, Request, Response } from 'express';
 import dotenv from 'dotenv';
+dotenv.config(); // ← Move this to the TOP, before ANY other imports!
+
+import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import connectDB from './config/database';
-
 // Import routes
 import authRoutes from './routes/authRoutes';
 import userRoutes from './routes/userRoutes';
 import articleRoutes from './routes/articleRoutes';
 import newsRoutes from './routes/newsRoutes';
-
-// Load environment variables
-dotenv.config();
+import passwordResetRouter from './routes/passwordReset';
 
 // Initialize express app
 const app: Application = express();
@@ -35,6 +34,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/articles', articleRoutes);
 app.use('/api/news', newsRoutes);
+app.use('/api/password-reset', passwordResetRouter);
 
 // Health check route
 app.get('/health', (req: Request, res: Response) => {
@@ -56,7 +56,6 @@ app.use((req: Request, res: Response) => {
 // ✅ FIX: Convert PORT to number explicitly
 const PORT = Number(process.env.PORT) || 5000;
 
-// ✅ FIX: Listen on 0.0.0.0 to accept connections from Android emulator
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server is running on port ${PORT}`);
   console.log(`📡 Listening on 0.0.0.0:${PORT}`);

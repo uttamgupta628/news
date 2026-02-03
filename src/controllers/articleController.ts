@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import Article from '../models/Article';
 import User from '../models/User';
 import { AuthRequest } from '../middleware/auth';
+import mongoose from 'mongoose';
 
 // @desc    Get all articles
 // @route   GET /api/articles
@@ -71,7 +72,7 @@ export const getArticle = async (req: Request, res: Response): Promise<void> => 
   }
 };
 
-// @desc    Save/Unsave article
+// @desc    Save/Unsave article (for MongoDB Article model)
 // @route   POST /api/articles/:id/save
 // @access  Private
 export const toggleSaveArticle = async (
@@ -79,6 +80,15 @@ export const toggleSaveArticle = async (
   res: Response
 ): Promise<void> => {
   try {
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid article ID',
+      });
+      return;
+    }
+
     const article = await Article.findById(req.params.id);
     const user = await User.findById(req.user._id);
 
@@ -90,11 +100,33 @@ export const toggleSaveArticle = async (
       return;
     }
 
-    const articleIndex = user.savedArticles.indexOf(article._id);
+    // Check if article is already saved
+    const articleIndex = user.savedArticles.findIndex(
+      (savedArticle: any) => {
+        // Handle both ObjectId references and embedded objects
+        if (typeof savedArticle === 'object' && savedArticle.id) {
+          return savedArticle.id === article._id.toString();
+        }
+        return savedArticle.toString() === article._id.toString();
+      }
+    );
 
     if (articleIndex === -1) {
-      // Save article
-      user.savedArticles.push(article._id);
+      // Save article - store as embedded object for compatibility
+      const savedArticleData = {
+        id: article._id.toString(),
+        title: article.title,
+        description: article.content.substring(0, 200),
+        image: article.image,
+        readTime: article.readTime,
+        date: article.publishedDate.toISOString(),
+        category: article.category,
+        source: article.author,
+        url: '',
+        savedDate: new Date(),
+      };
+
+      user.savedArticles.push(savedArticleData as any);
       article.saves += 1;
       await user.save();
       await article.save();
@@ -118,6 +150,7 @@ export const toggleSaveArticle = async (
       });
     }
   } catch (error: any) {
+    console.error('Toggle save article error:', error);
     res.status(500).json({
       success: false,
       message: 'Error toggling save article',
@@ -145,8 +178,11 @@ export const markAsRead = async (
       return;
     }
 
-    if (!user.readArticles.includes(article._id)) {
-      user.readArticles.push(article._id);
+    // Check if article is already marked as read
+    const isAlreadyRead = user.readArticles.includes(article._id.toString());
+
+    if (!isAlreadyRead) {
+      user.readArticles.push(article._id.toString());
       await user.save();
     }
 
@@ -206,7 +242,7 @@ export const getSavedArticles = async (
   res: Response
 ): Promise<void> => {
   try {
-    const user = await User.findById(req.user._id).populate('savedArticles');
+    const user = await User.findById(req.user._id).select('savedArticles');
 
     if (!user) {
       res.status(404).json({
